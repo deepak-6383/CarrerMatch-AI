@@ -1,0 +1,5 @@
+# Development and test tools — not needed in the production image.
+-r requirements.txt
+
+pytest==9.2.0                # Test runner
+pytest-asyncio==1.5.0        # Lets pytest run async test functions
