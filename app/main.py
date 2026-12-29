@@ -5,7 +5,7 @@ Run locally with:  python -m uvicorn app.main:app --reload
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -15,6 +15,8 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.session import create_engine, create_session_factory
+from app.mcp_server.server import MCP_PATH, MCPEndpoint, create_mcp_app
+from app.mcp_server.tools import ToolDeps
 from app.services.llm.ollama_client import OllamaClient
 
 logger = logging.getLogger(__name__)
@@ -50,9 +52,26 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     else:
         logger.warning("DATABASE_URL is not set: database features are disabled")
 
+    app.state.mcp_app = None
     try:
-        yield
+        # The exit stack stops the MCP server (if started) before the clients below are closed.
+        async with AsyncExitStack() as stack:
+            if settings.mcp_api_token is None or app.state.db_session_factory is None:
+                logger.info("MCP server disabled (requires MCP_API_TOKEN and DATABASE_URL)")
+            else:
+                deps = ToolDeps(settings, app.state.db_session_factory, app.state.ollama_client)
+                mcp_app = create_mcp_app(deps)
+                # Mounted apps do not get lifespan events: start the MCP session manager here.
+                await stack.enter_async_context(mcp_app.router.lifespan_context(mcp_app))
+                app.state.mcp_app = mcp_app
+                logger.info(
+                    "MCP server ready at %s (read-only token %s)",
+                    MCP_PATH,
+                    "configured" if settings.mcp_readonly_token else "not configured",
+                )
+            yield
     finally:
+        app.state.mcp_app = None
         await app.state.ollama_client.aclose()
         if app.state.db_engine is not None:
             await app.state.db_engine.dispose()
@@ -72,6 +91,8 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.api_v1_prefix)
+    # MCP endpoint for AI clients (outside the versioned REST prefix, not part of the OpenAPI docs).
+    app.add_route(MCP_PATH, MCPEndpoint(), include_in_schema=False)
     return app
 
 

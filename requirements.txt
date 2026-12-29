@@ -15,3 +15,13 @@ alembic==1.20.1              # Versioned database schema migrations
 # --- Resume processing ---
 pymupdf==2.2                 # PDF text extraction (AGPL licensed: fine for an open-source portfolio project)
 python-multipart==0.0.34     # Required by FastAPI to receive multipart/form-data file uploads
+
+# --- RAG career assistant ---
+pgvector==0.5.1              # SQLAlchemy `VECTOR` column type + cosine distance operator for pgvector
+langchain-text-splitters==1.2.0  # RecursiveCharacterTextSplitter for chunking (pulls in langchain-core, used again in Phase 6)
+
+# --- AI career agent ---
+langgraph==1.3.4             # Stateful agent workflow: typed state, nodes, conditional edges, retry policies
+
+# --- MCP server ---
+mcp==2.3.0                   # Official Model Context Protocol Python SDK (v2: MCPServer, Streamable HTTP, bearer auth)

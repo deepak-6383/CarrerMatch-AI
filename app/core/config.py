@@ -7,8 +7,10 @@ and secrets are never hardcoded.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MCP_TOKEN_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -34,11 +36,62 @@ class Settings(BaseSettings):
     # Context window (tokens) for prompt + answer. Ollama's default is too small for a full resume.
     ollama_num_ctx: int = Field(default=8192, ge=2048)
 
-    # --- Embeddings (semantic similarity, later RAG) ---
+    # --- Embeddings (semantic similarity in matching, RAG) ---
     ollama_embedding_model: str = "nomic-embed-text"
     # nomic-embed-text expects these task prefixes; change them together with the model.
     embedding_query_prefix: str = "search_query: "
     embedding_document_prefix: str = "search_document: "
+
+    # --- RAG career assistant ---
+    # Chunk size in characters: big enough for one resume role / one JD section,
+    # small enough that a retrieved chunk is about a single topic.
+    rag_chunk_size: int = Field(default=800, ge=200, le=4000)
+    rag_chunk_overlap: int = Field(default=100, ge=0, le=1000)
+    rag_top_k: int = Field(default=6, ge=1, le=20)
+    # Cheap filter: if no chunk is at least this similar to the question, it is clearly unrelated
+    # and is answered without calling the LLM. Deliberately low (calibrated on nomic-embed-text):
+    # borderline questions go to the LLM, which decides. Re-calibrate if the embedding model changes.
+    rag_min_similarity: float = Field(default=0.48, ge=0.0, le=1.0)
+
+    # --- AI career agent (LangGraph) ---
+    # Earlier messages of the conversation given to the planner, so "that job" can be understood.
+    agent_history_messages: int = Field(default=6, ge=0, le=20)
+    # Upper bound on jobs scored in one "which job suits me best" request (each is a match computation).
+    agent_max_jobs_to_rank: int = Field(default=10, ge=1, le=50)
+    # A requested consequential action (e.g. a deletion) must be confirmed within this time.
+    agent_confirmation_ttl_minutes: int = Field(default=15, ge=1, le=1440)
+
+    # --- MCP server (job management tools for external AI clients) ---
+    # Bearer tokens for the /mcp endpoint. MCP is disabled until MCP_API_TOKEN is set.
+    # Full token: read + write tools. Read-only token (optional): read tools only.
+    # Generate with:  python -c "import secrets; print(secrets.token_urlsafe(32))"
+    mcp_api_token: SecretStr | None = None
+    mcp_readonly_token: SecretStr | None = None
+    # Public base URL of this API, used as the token issuer identity in MCP auth metadata.
+    mcp_public_url: str = "http://127.0.0.1:8000"
+    # DNS-rebinding protection: Host / Origin headers accepted by /mcp ("*" = any port).
+    mcp_allowed_hosts: list[str] = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    mcp_allowed_origins: list[str] = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+
+    @field_validator("mcp_api_token", "mcp_readonly_token", mode="before")
+    @classmethod
+    def _blank_token_means_unset(cls, value: object) -> object:
+        # "MCP_API_TOKEN=" (as in .env.example) means "not configured", not an empty password.
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("mcp_api_token", "mcp_readonly_token")
+    @classmethod
+    def _strong_token(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < MCP_TOKEN_MIN_LENGTH:
+            raise ValueError(f"MCP tokens must be at least {MCP_TOKEN_MIN_LENGTH} characters (use secrets.token_urlsafe(32))")
+        return value
+
+    @model_validator(mode="after")
+    def _distinct_tokens(self) -> "Settings":
+        full, readonly = self.mcp_api_token, self.mcp_readonly_token
+        if full and readonly and full.get_secret_value() == readonly.get_secret_value():
+            raise ValueError("MCP_READONLY_TOKEN must differ from MCP_API_TOKEN")
+        return self
 
     # --- Database (Neon PostgreSQL) ---
     # SecretStr hides the value in logs/reprs. Optional so the app (and unit tests)

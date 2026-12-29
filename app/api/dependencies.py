@@ -4,18 +4,23 @@ from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.db.models.user import User
+from app.services.agent.service import AgentService
+from app.services.application.service import ApplicationService
+from app.services.dashboard import DashboardService
+from app.services.interview.service import InterviewService
 from app.services.job_description.parser import JobDescriptionParser
 from app.services.job_description.service import JobDescriptionService
 from app.services.llm.ollama_client import OllamaClient
 from app.services.matching.service import MatchService
+from app.services.rag.assistant import CareerAssistant
 from app.services.resume.parser import ResumeParser
 from app.services.resume.service import ResumeService
+from app.services.resume_analysis.service import ResumeAnalysisService
+from app.services.users import get_or_create_user
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -55,16 +60,7 @@ async def get_current_user(session: SessionDep, settings: SettingsDep) -> User:
     Version 1 is single-user: everyone acts as the configured default user, created
     on first use. Real authentication (Version 2) only needs to replace this function.
     """
-    user = await session.scalar(select(User).where(User.email == settings.default_user_email))
-    if user is None:
-        # ON CONFLICT DO NOTHING: safe if two first requests arrive at the same time.
-        await session.execute(
-            insert(User).values(email=settings.default_user_email).on_conflict_do_nothing(index_elements=["email"])
-        )
-        await session.commit()
-        user = await session.scalar(select(User).where(User.email == settings.default_user_email))
-    assert user is not None
-    return user
+    return await get_or_create_user(session, settings.default_user_email)
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
@@ -96,6 +92,38 @@ def get_match_service(
     session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> MatchService:
     return MatchService(session, llm, settings)
+
+
+def get_career_assistant(
+    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+) -> CareerAssistant:
+    return CareerAssistant(session, llm, settings)
+
+
+def get_agent_service(
+    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+) -> AgentService:
+    return AgentService(session, llm, settings)
+
+
+def get_resume_analysis_service(
+    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+) -> ResumeAnalysisService:
+    return ResumeAnalysisService(session, llm, settings)
+
+
+def get_interview_service(
+    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+) -> InterviewService:
+    return InterviewService(session, llm, settings)
+
+
+def get_dashboard_service(session: SessionDep) -> DashboardService:
+    return DashboardService(session)
+
+
+def get_application_service(session: SessionDep) -> ApplicationService:
+    return ApplicationService(session)
 
 
 def require_non_production(settings: SettingsDep) -> None:

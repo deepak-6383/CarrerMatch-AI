@@ -121,3 +121,29 @@ def ground_terms(terms: list[str], index: TextIndex, label: str) -> list[str]:
 def ground_phrase(value: str | None, index: TextIndex) -> str | None:
     """Ground a single value such as a job title or company name (None if not in the text)."""
     return index.find(value) if value else None
+
+
+# ---------- grounding checks for AI-written text ----------
+
+_PLACEHOLDER = re.compile(r"\[[^\]]{1,40}\]")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def normalize_sentence(text: str) -> str:
+    """Lowercase, collapse whitespace and trim bullets/periods, to compare quoted sentences."""
+    return re.sub(r"\s+", " ", text.strip().lower().strip("-•*· ."))
+
+
+def unsupported_numbers(text: str, source_text: str) -> list[str]:
+    """Numbers in `text` (outside [placeholders]) that do not appear anywhere in `source_text`.
+
+    Used to catch AI output that invents metrics; unknown numbers must be placeholders like "[X%]".
+    """
+    known = set(_NUMBER.findall(source_text))
+    return [n for n in _NUMBER.findall(_PLACEHOLDER.sub(" ", text)) if n not in known]
+
+
+def is_quoted_from(quote: str, source_text: str) -> bool:
+    """True if `quote` (ignoring case, spacing and edge punctuation) appears in `source_text`."""
+    needle = normalize_sentence(quote).strip("\"'“”")
+    return bool(needle) and needle in normalize_sentence(source_text)

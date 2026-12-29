@@ -20,19 +20,25 @@ T = TypeVar("T")
 
 
 class FakeLLM:
-    """Deterministic stand-in for Ollama: returns `content`, or raises `error` if set."""
+    """Deterministic stand-in for Ollama: returns `content`, or raises `error` if set.
 
+    `responses` (if not empty) is used first, one item per chat call, for flows that make several calls.
+    """
+
+    model = "fake-chat"
     embedding_model = "fake-embed"
 
     def __init__(self) -> None:
         self.content = "{}"
+        self.responses: list[str] = []
         self.error: LLMError | None = None
         self.embed_error: LLMError | None = None
 
     async def chat(self, prompt: str, system: str | None = None, **kwargs: Any) -> ChatResult:
         if self.error:
             raise self.error
-        return ChatResult(model="fake", content=self.content, duration_ms=1, prompt_tokens=1, completion_tokens=1)
+        content = self.responses.pop(0) if self.responses else self.content
+        return ChatResult(model="fake", content=content, duration_ms=1, prompt_tokens=1, completion_tokens=1)
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         """Hashed bag-of-words vectors: deterministic; texts similar only if they share words."""
@@ -40,9 +46,9 @@ class FakeLLM:
             raise self.embed_error
         vectors = []
         for text in texts:
-            vector = [0.0] * 64
+            vector = [0.0] * 768  # same size as the real model: the database column enforces it
             for word in re.findall(r"[a-z0-9]+", text.lower()):
-                vector[int(hashlib.md5(word.encode()).hexdigest(), 16) % 64] += 1.0
+                vector[int(hashlib.md5(word.encode()).hexdigest(), 16) % 768] += 1.0
             vectors.append(vector)
         return vectors
 

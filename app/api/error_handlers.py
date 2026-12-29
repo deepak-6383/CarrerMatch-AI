@@ -4,6 +4,7 @@ import logging
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from app.core.exceptions import (
     AppError,
@@ -56,6 +57,19 @@ async def _handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"detail": exc.message})
 
 
+async def _handle_db_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    # Connection-level failures (dropped/timed-out DB connection) are transient:
+    # report 503 so clients can retry, without leaking driver details.
+    logger.error(
+        "Database unavailable on %s %s: %s", request.method, request.url.path, type(exc).__name__
+    )
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "The database is temporarily unavailable. Please try again."},
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(LLMError, _handle_llm_error)
     app.add_exception_handler(AppError, _handle_app_error)
+    app.add_exception_handler(OperationalError, _handle_db_unavailable)
