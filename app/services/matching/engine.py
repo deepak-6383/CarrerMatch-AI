@@ -27,7 +27,7 @@ from app.schemas.match import (
 from app.schemas.resume import ResumeData
 from app.services.matching.education import highest_candidate_level, required_level
 from app.services.matching.experience import role_duration, total_experience_years
-from app.services.matching.semantic import EVIDENCE_PARTIAL, EVIDENCE_SUPPORTED, SemanticIndex
+from app.services.matching.semantic import SemanticIndex
 from app.services.matching.skills import match_skill, resume_skill_pool, skills_score
 from app.services.text_utils import TextIndex, line_containing
 
@@ -92,7 +92,7 @@ def _assess_requirements(
             continue
         text, similarity = best
         status = (
-            "supported" if similarity >= EVIDENCE_SUPPORTED else "partial" if similarity >= EVIDENCE_PARTIAL else "unsupported"
+            "supported" if similarity >= semantic.thresholds.supported else "partial" if similarity >= semantic.thresholds.partial else "unsupported"
         )
         shown = status != "unsupported"
         results.append(
@@ -147,11 +147,11 @@ def _assess_experience(
         )
         if mentioned:
             reason = "Uses required skills: " + ", ".join(mentioned[:5])
-        elif support is not None and support >= EVIDENCE_PARTIAL:
+        elif support is not None and support >= semantic.thresholds.partial:
             reason = "Work described is similar to the job's responsibilities"
         else:
             reason = "No overlap with the job's skills or responsibilities"
-        is_relevant = bool(mentioned) or (support is not None and support >= EVIDENCE_PARTIAL)
+        is_relevant = bool(mentioned) or (support is not None and support >= semantic.thresholds.partial)
         if is_relevant:
             relevant.append(duration)
         roles.append(
@@ -228,7 +228,7 @@ def _assess_education(resume: ResumeData, job: JobDescriptionData, semantic: Sem
         (s for r in requirements if degree_text and (s := semantic.similarity(r, degree_text)) is not None), default=None
     )
     lenient = any("related" in r.lower() or "equivalent" in r.lower() for r in requirements)
-    if field_similarity is not None and field_similarity < EVIDENCE_PARTIAL and not lenient:
+    if field_similarity is not None and field_similarity < semantic.thresholds.partial and not lenient:
         match = result("partially_met", f"Degree level is sufficient, but '{degree_text}' may not be the requested field.")
         return match, EDUCATION_CREDIT["partially_met"]
     return result("met", f"'{degree_text}' satisfies the {needed.name.lower()} degree requirement."), EDUCATION_CREDIT["met"]
@@ -244,7 +244,7 @@ def _relevant_projects(resume: ResumeData, job: JobDescriptionData, semantic: Se
         similarity = max(
             (s for r in job.responsibilities if text and (s := semantic.similarity(r, text)) is not None), default=None
         )
-        if matched or (similarity is not None and similarity >= EVIDENCE_PARTIAL):
+        if matched or (similarity is not None and similarity >= semantic.thresholds.partial):
             projects.append(ProjectRelevance(name=project.name, matched_skills=matched, similarity=similarity))
     return sorted(projects, key=lambda p: (len(p.matched_skills), p.similarity or 0), reverse=True)
 

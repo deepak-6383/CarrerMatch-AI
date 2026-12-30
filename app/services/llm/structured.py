@@ -5,13 +5,13 @@ import logging
 from pydantic import BaseModel, ValidationError
 
 from app.services.llm.exceptions import LLMResponseError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 
 logger = logging.getLogger(__name__)
 
 
 async def generate_structured[T: BaseModel](
-    llm: OllamaClient,
+    llm: LLMClient,
     *,
     prompt: str,
     system_prompt: str,
@@ -49,7 +49,7 @@ async def generate_structured[T: BaseModel](
 
 
 async def extract_structured[T: BaseModel](
-    llm: OllamaClient,
+    llm: LLMClient,
     *,
     text: str,
     output_model: type[T],

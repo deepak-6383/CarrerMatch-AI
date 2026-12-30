@@ -18,7 +18,7 @@ from app.db.models.resume_analysis import ResumeAnalysis
 from app.schemas.resume import ResumeData
 from app.schemas.resume_analysis import AIReview, ResumeAnalysisData
 from app.services.llm.exceptions import LLMError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.resume_analysis.checks import analyze_rules
 from app.services.resume_analysis.reviewer import ResumeReviewer
 
@@ -28,7 +28,7 @@ AI_UNAVAILABLE = "AI suggestions are unavailable right now (the AI model could n
 
 
 class ResumeAnalysisService:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings

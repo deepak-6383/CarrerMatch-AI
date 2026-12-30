@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.error_handlers import register_exception_handlers
@@ -17,7 +18,7 @@ from app.core.logging import configure_logging
 from app.db.session import create_engine, create_session_factory
 from app.mcp_server.server import MCP_PATH, MCPEndpoint, create_mcp_app
 from app.mcp_server.tools import ToolDeps
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.factory import create_llm_client
 
 logger = logging.getLogger(__name__)
 
@@ -28,18 +29,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     logger.info("Starting %s v%s (env=%s)", settings.app_name, __version__, settings.app_env)
 
-    app.state.ollama_client = OllamaClient(
-        base_url=settings.ollama_base_url,
-        model=settings.ollama_model,
-        request_timeout=settings.ollama_request_timeout_seconds,
-        connect_timeout=settings.ollama_connect_timeout_seconds,
-        embedding_model=settings.ollama_embedding_model,
-    )
+    # Attribute name kept for compatibility; it holds the client of the configured provider.
+    app.state.ollama_client = create_llm_client(settings)
     logger.info(
-        "Ollama client ready (url=%s, model=%s, embedding_model=%s)",
-        settings.ollama_base_url,
-        settings.ollama_model,
-        settings.ollama_embedding_model,
+        "LLM client ready (provider=%s, model=%s, embedding_model=%s)",
+        app.state.ollama_client.provider,
+        app.state.ollama_client.model,
+        app.state.ollama_client.embedding_model,
     )
 
     # The engine connects lazily on first use, so startup does not wait for Neon to wake up.
@@ -90,6 +86,16 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     register_exception_handlers(app)
+    if settings.cors_allowed_origins:
+        # Only needed when the frontend is served from another origin (e.g. Vercel -> Render).
+        # No cookies are used, so credentials stay disabled.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_allowed_origins,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Content-Type", "Accept"],
+            max_age=600,
+        )
     app.include_router(api_router, prefix=settings.api_v1_prefix)
     # MCP endpoint for AI clients (outside the versioned REST prefix, not part of the OpenAPI docs).
     app.add_route(MCP_PATH, MCPEndpoint(), include_in_schema=False)

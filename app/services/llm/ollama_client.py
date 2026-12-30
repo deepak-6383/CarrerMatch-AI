@@ -64,6 +64,10 @@ class OllamaClient:
         )
 
     @property
+    def provider(self) -> str:
+        return "ollama"
+
+    @property
     def model(self) -> str:
         return self._model
 

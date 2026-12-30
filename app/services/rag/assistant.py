@@ -23,7 +23,7 @@ from app.core.exceptions import NotFoundError
 from app.db.models.job_description import JobDescription
 from app.db.models.resume import Resume
 from app.schemas.assistant import AskRequest, AssistantAnswer, IndexResult, LLMAnswer, SourceReference
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import generate_structured
 from app.services.rag.chunking import section_label
 from app.services.rag.indexer import DocumentIndexer
@@ -112,7 +112,7 @@ def verify_answer(answer: LLMAnswer, source_count: int) -> VerifiedAnswer:
 
 
 class CareerAssistant:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings

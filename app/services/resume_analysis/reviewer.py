@@ -20,7 +20,7 @@ from app.schemas.resume_analysis import (
     LLMResumeReview,
     ProjectSuggestion,
 )
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import generate_structured
 from app.services.resume.prompt_context import resume_prompt_json
 from app.services.resume_analysis.checks import ISSUE_LABELS
@@ -124,7 +124,7 @@ def verify_review(review: LLMResumeReview, data: ResumeData, resume_text: str) -
 
 
 class ResumeReviewer:
-    def __init__(self, llm: OllamaClient, *, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, num_ctx: int) -> None:
         self._llm = llm
         self._num_ctx = num_ctx
 

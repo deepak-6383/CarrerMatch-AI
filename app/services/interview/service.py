@@ -29,7 +29,7 @@ from app.services.interview.evaluator import AnswerEvaluator
 from app.services.interview.generator import QuestionGenerator
 from app.services.interview.topics import AnsweredQuestion, build_prep_topics
 from app.services.llm.exceptions import LLMError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.parsing import PARSE_FAILURE_MESSAGES, STALE_PROCESSING_AFTER
 
 logger = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ def _is_actively_generating(interview: InterviewSession) -> bool:
 
 
 class InterviewService:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings
@@ -189,7 +189,7 @@ class InterviewService:
 
 
 async def _skill_gaps(
-    session: AsyncSession, llm: OllamaClient, settings: Settings, interview: InterviewSession
+    session: AsyncSession, llm: LLMClient, settings: Settings, interview: InterviewSession
 ) -> tuple[list[str], str | None]:
     """Mandatory job skills missing from the resume, from the (reused or computed) match."""
     if interview.job_description_id is None:
@@ -207,7 +207,7 @@ async def _skill_gaps(
 async def run_interview_generation(
     interview_id: uuid.UUID,
     session_factory: async_sessionmaker[AsyncSession],
-    llm: OllamaClient,
+    llm: LLMClient,
     settings: Settings,
 ) -> None:
     """Generate and store the questions of an interview. Runs after the response is sent; never raises."""

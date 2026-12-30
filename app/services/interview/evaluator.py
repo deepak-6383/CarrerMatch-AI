@@ -12,7 +12,7 @@ from typing import Any
 
 from app.schemas.interview import AnswerEvaluation, AnswerRating, CriterionResult, CriterionStatus, LLMEvaluation
 from app.services.llm.exceptions import LLMResponseError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import generate_structured
 from app.services.text_utils import is_quoted_from, unsupported_numbers
 
@@ -116,7 +116,7 @@ def verify_evaluation(
 
 
 class AnswerEvaluator:
-    def __init__(self, llm: OllamaClient, *, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, num_ctx: int) -> None:
         self._llm = llm
         self._num_ctx = num_ctx
 

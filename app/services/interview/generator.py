@@ -20,7 +20,7 @@ from app.schemas.interview import CATEGORY_LABELS, LLMQuestion, LLMQuestionSet, 
 from app.schemas.job_description import JobDescriptionData
 from app.schemas.resume import ResumeData
 from app.services.llm.exceptions import LLMError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import generate_structured
 from app.services.resume.prompt_context import resume_prompt_json
 from app.services.text_utils import is_quoted_from, normalize_sentence, unsupported_numbers
@@ -180,7 +180,7 @@ def verify_questions(
 
 
 class QuestionGenerator:
-    def __init__(self, llm: OllamaClient, *, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, num_ctx: int) -> None:
         self._llm = llm
         self._num_ctx = num_ctx
 

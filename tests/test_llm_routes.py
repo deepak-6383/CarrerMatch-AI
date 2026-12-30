@@ -13,6 +13,7 @@ from app.services.llm.ollama_client import ChatResult, OllamaHealth
 
 
 class FakeOllamaClient:
+    provider = "ollama"
     model = "qwen3:4b"
     embedding_model = "nomic-embed-text"
 

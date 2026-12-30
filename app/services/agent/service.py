@@ -19,7 +19,7 @@ from app.schemas.agent import AgentChatRequest, AgentReply, PendingAction
 from app.services.agent.graph import AGENT_GRAPH, AgentContext, AgentState, focus, result_data
 from app.services.agent.planner import Planner
 from app.services.agent.tools import AgentTools
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +27,7 @@ TITLE_MAX_CHARS = 80
 
 
 class AgentService:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._settings = settings
         self._context_parts = (AgentTools(session, llm, settings), Planner(llm, num_ctx=settings.ollama_num_ctx))

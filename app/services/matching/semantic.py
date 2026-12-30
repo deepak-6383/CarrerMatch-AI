@@ -10,15 +10,25 @@ Re-calibrate these if the embedding model changes.
 
 import logging
 import math
+from dataclasses import dataclass
 
 from app.services.llm.exceptions import LLMError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 
 logger = logging.getLogger(__name__)
 
-EVIDENCE_SUPPORTED = 0.72
-EVIDENCE_PARTIAL = 0.65
-SKILL_SIMILARITY = 0.78
+
+
+@dataclass(frozen=True)
+class SimilarityThresholds:
+    """Cut-offs on cosine similarity; values depend on the embedding model (see module docstring)."""
+
+    supported: float = 0.72  # requirement clearly backed by a resume line
+    partial: float = 0.65  # requirement partly backed
+    skill: float = 0.78  # two skill names treated as the same skill
+
+
+DEFAULT_THRESHOLDS = SimilarityThresholds()
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -30,7 +40,13 @@ def cosine(a: list[float], b: list[float]) -> float:
 class SemanticIndex:
     """Embeddings for one match computation. `available` is False if embeddings failed."""
 
-    def __init__(self, queries: dict[str, list[float]], documents: dict[str, list[float]]) -> None:
+    def __init__(
+        self,
+        queries: dict[str, list[float]],
+        documents: dict[str, list[float]],
+        thresholds: SimilarityThresholds = DEFAULT_THRESHOLDS,
+    ) -> None:
+        self.thresholds = thresholds
         self._queries = queries
         self._documents = documents
         self._cache: dict[tuple[str, str], float] = {}  # the engine asks for the same pairs repeatedly
@@ -59,12 +75,13 @@ class SemanticIndex:
 
 
 async def build_semantic_index(
-    client: OllamaClient,
+    client: LLMClient,
     queries: list[str],
     documents: list[str],
     *,
     query_prefix: str,
     document_prefix: str,
+    thresholds: SimilarityThresholds = DEFAULT_THRESHOLDS,
 ) -> tuple[SemanticIndex, str | None]:
     """Embed all texts in two batched calls. Returns (index, warning); never raises."""
     queries = list(dict.fromkeys(q for q in queries if q))
@@ -81,6 +98,10 @@ async def build_semantic_index(
             "the score uses the remaining components."
         )
     return (
-        SemanticIndex(dict(zip(queries, query_vectors, strict=True)), dict(zip(documents, document_vectors, strict=True))),
+        SemanticIndex(
+            dict(zip(queries, query_vectors, strict=True)),
+            dict(zip(documents, document_vectors, strict=True)),
+            thresholds,
+        ),
         None,
     )

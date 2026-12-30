@@ -19,7 +19,7 @@ from app.db.models.job_description import JobDescription
 from app.db.models.resume import Resume
 from app.schemas.assistant import DocumentType, IndexResult
 from app.services.llm.exceptions import LLMModelNotFoundError, LLMResponseError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.rag.chunking import chunk_text, embedding_text
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ class SourceDocument:
 
 
 class DocumentIndexer:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings

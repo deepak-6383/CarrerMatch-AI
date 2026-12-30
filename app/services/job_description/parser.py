@@ -4,7 +4,7 @@ from typing import Any
 
 from app.schemas.job_description import JobDescriptionData
 from app.services.job_description.grounding import ground_job_description
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import extract_structured
 
 SYSTEM_PROMPT = """You are a precise job description analyzer. Extract the job description into the given JSON schema.
@@ -31,7 +31,7 @@ JOB_DESCRIPTION_JSON_SCHEMA: dict[str, Any] = JobDescriptionData.model_json_sche
 
 
 class JobDescriptionParser:
-    def __init__(self, llm: OllamaClient, *, max_chars: int, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, max_chars: int, num_ctx: int) -> None:
         self._llm = llm
         self._max_chars = max_chars
         self._num_ctx = num_ctx

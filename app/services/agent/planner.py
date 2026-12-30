@@ -8,7 +8,7 @@ that (finding documents, computing scores, deleting) is deterministic code.
 from typing import Any
 
 from app.schemas.agent import AgentPlan
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import generate_structured
 
 SYSTEM_PROMPT = """You are the planner of CareerMatch AI, a career assistant. Classify the user's latest
@@ -64,7 +64,7 @@ def build_prompt(message: str, history: list[tuple[str, str]]) -> str:
 
 
 class Planner:
-    def __init__(self, llm: OllamaClient, *, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, num_ctx: int) -> None:
         self._llm = llm
         self._num_ctx = num_ctx
 

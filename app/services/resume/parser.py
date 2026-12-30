@@ -3,7 +3,7 @@
 from typing import Any
 
 from app.schemas.resume import ResumeData
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.llm.structured import extract_structured
 from app.services.resume.grounding import ground_resume_data
 
@@ -29,7 +29,7 @@ RESUME_JSON_SCHEMA: dict[str, Any] = ResumeData.model_json_schema()
 
 
 class ResumeParser:
-    def __init__(self, llm: OllamaClient, *, max_chars: int, num_ctx: int) -> None:
+    def __init__(self, llm: LLMClient, *, max_chars: int, num_ctx: int) -> None:
         self._llm = llm
         self._max_chars = max_chars
         self._num_ctx = num_ctx

@@ -24,7 +24,7 @@ from app.schemas.dashboard import DashboardData
 from app.schemas.match import MatchResultData, Recommendation
 from app.services.dashboard import DashboardService
 from app.services.job_description.service import JobDescriptionService
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.matching.service import MatchService
 from app.services.rag.assistant import CareerAssistant
 from app.services.resume.service import ResumeService
@@ -85,7 +85,7 @@ def _outcome(match: MatchResult, reused: bool) -> MatchOutcome:
 
 
 class AgentTools:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings

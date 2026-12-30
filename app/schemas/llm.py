@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class LLMHealthResponse(BaseModel):
     status: Literal["ok", "degraded", "unavailable"]
+    provider: str  # "ollama" or "gemini"
+    # Name kept for API compatibility: true when the configured provider (Ollama or Gemini) is reachable.
     ollama_reachable: bool
     model: str
     model_available: bool

@@ -20,9 +20,9 @@ from app.db.models.match_result import MatchResult
 from app.db.models.resume import Resume
 from app.schemas.job_description import JobDescriptionData
 from app.schemas.resume import ResumeData
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.matching.engine import compute_match, semantic_texts
-from app.services.matching.semantic import build_semantic_index
+from app.services.matching.semantic import SimilarityThresholds, build_semantic_index
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ _WITH_DOCUMENTS = (joinedload(MatchResult.resume), joinedload(MatchResult.job_de
 
 
 class MatchService:
-    def __init__(self, session: AsyncSession, llm: OllamaClient, settings: Settings) -> None:
+    def __init__(self, session: AsyncSession, llm: LLMClient, settings: Settings) -> None:
         self._session = session
         self._llm = llm
         self._settings = settings
@@ -57,6 +57,11 @@ class MatchService:
             documents,
             query_prefix=self._settings.embedding_query_prefix,
             document_prefix=self._settings.embedding_document_prefix,
+            thresholds=SimilarityThresholds(
+                supported=self._settings.match_evidence_supported,
+                partial=self._settings.match_evidence_partial,
+                skill=self._settings.match_skill_similarity,
+            ),
         )
         # Pure CPU work (string matching, cosine similarities): keep it off the event loop.
         result = await asyncio.to_thread(

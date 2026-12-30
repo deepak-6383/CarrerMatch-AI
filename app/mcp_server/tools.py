@@ -47,7 +47,7 @@ from app.services.dashboard import DashboardService
 from app.services.application.service import ApplicationService
 from app.services.interview.service import InterviewService, to_detail, to_summary
 from app.services.llm.exceptions import LLMError, LLMTimeoutError
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.users import get_or_create_user
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ class ToolDeps:
 
     settings: Settings
     session_factory: async_sessionmaker[AsyncSession]
-    llm: OllamaClient
+    llm: LLMClient
 
 
 # ---------- structured results ----------

@@ -15,13 +15,13 @@ from app.api.dependencies import (
 )
 from app.schemas.interview import AnswerSubmit, InterviewCreate, InterviewDetail, InterviewSummary
 from app.services.interview.service import InterviewService, run_interview_generation, to_detail, to_summary
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 
 router = APIRouter(prefix="/interviews", tags=["Interview Prep"])
 
 ServiceDep = Annotated[InterviewService, Depends(get_interview_service)]
 SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
-LLMDep = Annotated[OllamaClient, Depends(get_ollama_client)]
+LLMDep = Annotated[LLMClient, Depends(get_ollama_client)]
 
 
 @router.post(

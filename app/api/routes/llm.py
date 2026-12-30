@@ -1,4 +1,4 @@
-"""LLM endpoints: Ollama health check and a developer test-generation endpoint."""
+"""LLM endpoints: provider health check and a developer test-generation endpoint."""
 
 from typing import Annotated
 
@@ -6,17 +6,17 @@ from fastapi import APIRouter, Depends, Response, status
 
 from app.api.dependencies import get_ollama_client, require_non_production
 from app.schemas.llm import GenerateRequest, GenerateResponse, LLMHealthResponse
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 
 router = APIRouter(prefix="/llm", tags=["LLM"])
 
-OllamaDep = Annotated[OllamaClient, Depends(get_ollama_client)]
+OllamaDep = Annotated[LLMClient, Depends(get_ollama_client)]
 
 
 @router.get(
     "/health",
     response_model=LLMHealthResponse,
-    summary="Check Ollama reachability and model availability",
+    summary="Check LLM provider reachability and model availability",
     responses={status.HTTP_503_SERVICE_UNAVAILABLE: {"model": LLMHealthResponse}},
 )
 async def llm_health(response: Response, client: OllamaDep) -> LLMHealthResponse:
@@ -34,6 +34,7 @@ async def llm_health(response: Response, client: OllamaDep) -> LLMHealthResponse
 
     return LLMHealthResponse(
         status=overall,
+        provider=client.provider,
         ollama_reachable=health.reachable,
         model=client.model,
         model_available=health.model_available,

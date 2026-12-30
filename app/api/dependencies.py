@@ -14,7 +14,7 @@ from app.services.dashboard import DashboardService
 from app.services.interview.service import InterviewService
 from app.services.job_description.parser import JobDescriptionParser
 from app.services.job_description.service import JobDescriptionService
-from app.services.llm.ollama_client import OllamaClient
+from app.services.llm.base import LLMClient
 from app.services.matching.service import MatchService
 from app.services.rag.assistant import CareerAssistant
 from app.services.resume.parser import ResumeParser
@@ -25,7 +25,7 @@ from app.services.users import get_or_create_user
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_ollama_client(request: Request) -> OllamaClient:
+def get_ollama_client(request: Request) -> LLMClient:
     """Return the shared Ollama client created in the app lifespan."""
     return request.app.state.ollama_client
 
@@ -71,7 +71,7 @@ def get_resume_service(session: SessionDep, settings: SettingsDep) -> ResumeServ
 
 
 def get_resume_parser(
-    llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> ResumeParser:
     return ResumeParser(llm, max_chars=settings.resume_llm_max_chars, num_ctx=settings.ollama_num_ctx)
 
@@ -81,7 +81,7 @@ def get_job_description_service(session: SessionDep) -> JobDescriptionService:
 
 
 def get_job_description_parser(
-    llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> JobDescriptionParser:
     return JobDescriptionParser(
         llm, max_chars=settings.job_description_llm_max_chars, num_ctx=settings.ollama_num_ctx
@@ -89,31 +89,31 @@ def get_job_description_parser(
 
 
 def get_match_service(
-    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    session: SessionDep, llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> MatchService:
     return MatchService(session, llm, settings)
 
 
 def get_career_assistant(
-    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    session: SessionDep, llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> CareerAssistant:
     return CareerAssistant(session, llm, settings)
 
 
 def get_agent_service(
-    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    session: SessionDep, llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> AgentService:
     return AgentService(session, llm, settings)
 
 
 def get_resume_analysis_service(
-    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    session: SessionDep, llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> ResumeAnalysisService:
     return ResumeAnalysisService(session, llm, settings)
 
 
 def get_interview_service(
-    session: SessionDep, llm: Annotated[OllamaClient, Depends(get_ollama_client)], settings: SettingsDep
+    session: SessionDep, llm: Annotated[LLMClient, Depends(get_ollama_client)], settings: SettingsDep
 ) -> InterviewService:
     return InterviewService(session, llm, settings)
 

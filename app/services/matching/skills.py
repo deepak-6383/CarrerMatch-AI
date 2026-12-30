@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from app.schemas.match import Importance, SkillMatch
 from app.schemas.resume import ResumeData
-from app.services.matching.semantic import SKILL_SIMILARITY, SemanticIndex
+from app.services.matching.semantic import SemanticIndex
 from app.services.text_utils import TextIndex, core_words, line_containing
 
 # Common abbreviations and alternative names, keyed by the compact form (no spaces/punctuation).
@@ -92,7 +92,7 @@ def match_skill(
 
     # 4. Very high semantic similarity to a resume skill.
     best = semantic.best_match(skill, [item.name for item in pool])
-    if best and best[1] >= SKILL_SIMILARITY:
+    if best and best[1] >= semantic.thresholds.skill:
         return SkillMatch(skill=skill, importance=importance, status="partial",
                           related_resume_skill=best[0], similarity=best[1])  # fmt: skip
 

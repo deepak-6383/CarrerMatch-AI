@@ -26,6 +26,20 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     api_v1_prefix: str = "/api/v1"
+    # Browser origins allowed to call the API directly, e.g. ["https://careermatch.vercel.app"].
+    # Empty (default) = same-origin only (Vite dev proxy / nginx), so CORS is off.
+    cors_allowed_origins: list[str] = []
+
+    # --- LLM provider ---
+    # "ollama" = local models (development). "gemini" = Google Gemini API (hosting without a GPU/RAM for Ollama).
+    llm_provider: Literal["ollama", "gemini"] = "ollama"
+
+    # --- Gemini (used when LLM_PROVIDER=gemini) ---
+    # Free key: https://aistudio.google.com/apikey. Never commit it; set it as an environment variable.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_request_timeout_seconds: float = Field(default=120.0, gt=0)
 
     # --- Ollama (local LLM runtime) ---
     ollama_base_url: str = "http://localhost:11434"
@@ -52,6 +66,12 @@ class Settings(BaseSettings):
     # and is answered without calling the LLM. Deliberately low (calibrated on nomic-embed-text):
     # borderline questions go to the LLM, which decides. Re-calibrate if the embedding model changes.
     rag_min_similarity: float = Field(default=0.48, ge=0.0, le=1.0)
+
+    # --- Matching similarity thresholds (calibrated on nomic-embed-text) ---
+    # Each embedding model scores similarity on its own scale: re-calibrate when changing models.
+    match_evidence_supported: float = Field(default=0.72, ge=0.0, le=1.0)
+    match_evidence_partial: float = Field(default=0.65, ge=0.0, le=1.0)
+    match_skill_similarity: float = Field(default=0.78, ge=0.0, le=1.0)
 
     # --- AI career agent (LangGraph) ---
     # Earlier messages of the conversation given to the planner, so "that job" can be understood.
@@ -85,6 +105,19 @@ class Settings(BaseSettings):
         if value is not None and len(value.get_secret_value()) < MCP_TOKEN_MIN_LENGTH:
             raise ValueError(f"MCP tokens must be at least {MCP_TOKEN_MIN_LENGTH} characters (use secrets.token_urlsafe(32))")
         return value
+
+    @field_validator("gemini_api_key", mode="before")
+    @classmethod
+    def _blank_key_means_unset(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _gemini_needs_key(self) -> "Settings":
+        if self.llm_provider == "gemini" and self.gemini_api_key is None:
+            raise ValueError("LLM_PROVIDER=gemini requires GEMINI_API_KEY")
+        if self.match_evidence_partial > self.match_evidence_supported:
+            raise ValueError("MATCH_EVIDENCE_PARTIAL must not exceed MATCH_EVIDENCE_SUPPORTED")
+        return self
 
     @model_validator(mode="after")
     def _distinct_tokens(self) -> "Settings":
