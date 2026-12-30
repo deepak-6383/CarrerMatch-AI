@@ -5,10 +5,11 @@ and secrets are never hardcoded.
 """
 
 from functools import lru_cache
-from typing import Literal
+import json
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 MCP_TOKEN_MIN_LENGTH = 32
 
@@ -26,9 +27,9 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     api_v1_prefix: str = "/api/v1"
-    # Browser origins allowed to call the API directly, e.g. ["https://careermatch.vercel.app"].
-    # Empty (default) = same-origin only (Vite dev proxy / nginx), so CORS is off.
-    cors_allowed_origins: list[str] = []
+    # Browser origins allowed to call the API directly, e.g. https://careermatch.vercel.app
+    # Accepts a JSON list, a comma-separated list or a single URL. Empty = CORS off (same-origin only).
+    cors_allowed_origins: Annotated[list[str], NoDecode] = []
 
     # --- LLM provider ---
     # "ollama" = local models (development). "gemini" = Google Gemini API (hosting without a GPU/RAM for Ollama).
@@ -105,6 +106,17 @@ class Settings(BaseSettings):
         if value is not None and len(value.get_secret_value()) < MCP_TOKEN_MIN_LENGTH:
             raise ValueError(f"MCP tokens must be at least {MCP_TOKEN_MIN_LENGTH} characters (use secrets.token_urlsafe(32))")
         return value
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def _parse_origins(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        text = value.strip()
+        if text.startswith("["):
+            return json.loads(text)
+        # Browsers send origins without a trailing slash, so strip it to avoid silent mismatches.
+        return [item.strip().rstrip("/") for item in text.split(",") if item.strip()]
 
     @field_validator("gemini_api_key", mode="before")
     @classmethod

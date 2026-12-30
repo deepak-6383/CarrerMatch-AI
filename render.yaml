@@ -48,4 +48,4 @@ services:
         sync: false
       # --- Frontend on Vercel ---
       - key: CORS_ALLOWED_ORIGINS
-        sync: false # e.g. ["https://careermatch-ai.vercel.app"]
+        sync: false # your Vercel URL, e.g. https://careermatch-ai.vercel.app

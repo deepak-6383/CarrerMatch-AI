@@ -38,3 +38,20 @@ def test_cors_allows_only_configured_origin(monkeypatch: pytest.MonkeyPatch, fre
     assert allowed.headers["access-control-allow-origin"] == ORIGIN
     denied = preflight(client, "https://evil.example.com")
     assert "access-control-allow-origin" not in denied.headers
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("", []),
+        ("[]", []),
+        ('["https://a.vercel.app"]', ["https://a.vercel.app"]),
+        ("https://a.vercel.app/", ["https://a.vercel.app"]),
+        ("https://a.vercel.app, https://b.app", ["https://a.vercel.app", "https://b.app"]),
+    ],
+)
+def test_cors_origins_accept_common_formats(monkeypatch: pytest.MonkeyPatch, raw: str, expected: list[str]) -> None:
+    from app.core.config import Settings
+
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", raw)
+    assert Settings(_env_file=None).cors_allowed_origins == expected
